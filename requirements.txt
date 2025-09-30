@@ -11,6 +11,7 @@ python-decouple==3.8
 Pillow==10.2.0
 dj-database-url
 python-json-logger
+django-redis==5.4.0
 
 # Data Science & ML
 pandas==2.1.4

@@ -148,10 +148,32 @@ SPECTACULAR_SETTINGS = {
     'SERVE_INCLUDE_SCHEMA': False,
 }
 
-# CORS settings
+"""CORS / CSRF configuration
+
+Alignment rules:
+- Default dev frontend (Vite) runs on port 5173.
+- Backend API (this service) runs on APP_PORT (example 3001) but generally you do NOT list
+    the backend itself in CORS_ALLOWED_ORIGINS (browsers don't need CORS for same-origin requests).
+- CSRF_TRUSTED_ORIGINS must include scheme+host (and port) for any domain posting forms or
+    sending authenticated unsafe methods when different from backend origin.
+
+Environment variables consumed (see .env.example):
+    CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+    CSRF_TRUSTED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+
+If you add a production domain (e.g. https://app.example.com) ensure you update BOTH lists
+appropriately.
+"""
+
 CORS_ALLOWED_ORIGINS = config(
-    'CORS_ALLOWED_ORIGINS',
-    default='http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000,http://127.0.0.1:8000'
+        'CORS_ALLOWED_ORIGINS',
+        default='http://localhost:5173,http://127.0.0.1:5173'
+).split(',')
+
+# CSRF trusted origins (Django expects full scheme://host[:port])
+CSRF_TRUSTED_ORIGINS = config(
+        'CSRF_TRUSTED_ORIGINS',
+        default='http://localhost:5173,http://127.0.0.1:5173'
 ).split(',')
 
 CORS_ALLOW_CREDENTIALS = True

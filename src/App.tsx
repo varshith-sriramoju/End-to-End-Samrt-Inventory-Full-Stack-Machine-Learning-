@@ -257,9 +257,9 @@ function Dashboard({ stats, user, onLogout }: { stats: Stats | null; user: User 
                 >
                   <Bell className="inline h-4 w-4 mr-1" />
                   Alerts
-                  {stats?.activeAlerts > 0 && (
+                  {(stats?.activeAlerts ?? 0) > 0 && (
                     <span className="ml-1 bg-red-100 text-red-800 text-xs font-medium px-2 py-0.5 rounded-full">
-                      {stats.activeAlerts}
+                      {stats?.activeAlerts}
                     </span>
                   )}
                 </button>

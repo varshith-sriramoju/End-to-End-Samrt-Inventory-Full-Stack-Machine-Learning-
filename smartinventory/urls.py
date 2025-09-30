@@ -7,6 +7,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from django.views.generic.base import RedirectView
 from django.templatetags.static import static as static_tag
 import time
+from apps.core.views import healthz
 
 def health_check(request):
     """Basic health check endpoint"""
@@ -51,6 +52,7 @@ urlpatterns = [
 
     # Health checks
     path('health/', health_check, name='health'),
+    path('healthz', healthz, name='healthz'),
     path('health/detailed/', health_check_detailed, name='health-detailed'),
 
     # API Documentation

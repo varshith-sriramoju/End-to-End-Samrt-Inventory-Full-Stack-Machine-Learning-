@@ -1,6 +1,25 @@
 #!/usr/bin/env python3
-"""
-Generate sample sales data for SmartInventory demo and testing
+"""Sample Data Generator (idempotent & append-friendly)
+
+Goals:
+1. Safe to run multiple times without duplicating existing (store, product, date) rows.
+2. Append ONLY new future dates beyond the latest existing SalesData.date (default mode).
+3. Optional full regen window when explicitly forced.
+4. Deterministic option via RANDOM SEED for reproducible test fixtures.
+
+Environment Variables (optional):
+    SAMPLE_DATA_DAYS=365            # Historical window length when forcing full window
+    SAMPLE_DATA_FORCE_FULL=false    # true to regenerate a trailing window ending today
+    SAMPLE_DATA_SEED=123            # integer seed for deterministic random generation
+    SAMPLE_DATA_EXPORT=1000         # number of rows to export to CSV (default 1000)
+
+Behavior:
+    - Default (SAMPLE_DATA_FORCE_FULL != true): determine the max existing SalesData.date;
+        start generating at (max_date + 1) up to today inclusive.
+    - If no existing data, generate initial window of SAMPLE_DATA_DAYS ending today.
+    - Full mode ignores existing rows and attempts to backfill the trailing window; existing
+        rows are skipped silently via ignore_conflicts (still safe), but this mode can be
+        slower and is intended for reset scenarios.
 """
 
 import os
@@ -23,6 +42,21 @@ django.setup()
 
 from apps.core.models import Store, Product
 from apps.data_management.models import SalesData
+
+# ---------------------------------------------------------------------------
+# Configuration via environment
+# ---------------------------------------------------------------------------
+SAMPLE_DATA_DAYS = int(os.getenv('SAMPLE_DATA_DAYS', '365'))
+SAMPLE_DATA_FORCE_FULL = os.getenv('SAMPLE_DATA_FORCE_FULL', 'false').lower() == 'true'
+SAMPLE_DATA_SEED = os.getenv('SAMPLE_DATA_SEED')
+SAMPLE_DATA_EXPORT = int(os.getenv('SAMPLE_DATA_EXPORT', '1000'))
+
+if SAMPLE_DATA_SEED is not None:
+    try:
+        random.seed(int(SAMPLE_DATA_SEED))
+        print(f"[sample-data] Using deterministic seed {SAMPLE_DATA_SEED}")
+    except ValueError:
+        print(f"[sample-data] Invalid SAMPLE_DATA_SEED value '{SAMPLE_DATA_SEED}', ignoring")
 
 
 def generate_stores(num_stores=10):
@@ -69,16 +103,40 @@ def generate_products(num_products=50):
     return products
 
 
-def generate_sales_data(stores, products, days=365):
-    """Generate historical sales data"""
-    print(f"Generating sales data for {days} days...")
+def determine_date_range(days: int) -> tuple[date, date]:
+    """Determine start and end date based on existing data and mode.
 
-    start_date = date.today() - timedelta(days=days)
+    Returns (start_date, end_date) inclusive.
+    """
+    today = date.today()
+    if SAMPLE_DATA_FORCE_FULL:
+        return today - timedelta(days=days), today
+    # Append-only mode: find max existing date
+    max_row = SalesData.objects.order_by('-date').only('date').first()
+    if max_row is None:
+        return today - timedelta(days=days), today
+    append_start = max_row.date + timedelta(days=1)
+    if append_start > today:
+        return today, today  # Nothing new to add
+    return append_start, today
+
+
+def generate_sales_data(stores, products, days=365):
+    """Generate sales data over computed date range (append or full)."""
+    start_date, end_date = determine_date_range(days)
+    total_days = (end_date - start_date).days + 1
+    if total_days <= 0:
+        print("[sample-data] No new dates to generate (already up-to-date).")
+        return 0
+
+    mode = "FULL" if SAMPLE_DATA_FORCE_FULL else "APPEND"
+    print(f"[sample-data] Mode={mode} Generating from {start_date} to {end_date} ({total_days} days)")
+
     created_count = 0
     batch_size = 1000
-    batch = []
+    batch: list[SalesData] = []
 
-    for day_offset in range(days):
+    for day_offset in range(total_days):
         current_date = start_date + timedelta(days=day_offset)
 
         # Skip some days randomly to simulate realistic data gaps
@@ -141,23 +199,24 @@ def generate_sales_data(stores, products, days=365):
                 # Bulk create when batch is full
                 if len(batch) >= batch_size:
                     try:
-                        SalesData.objects.bulk_create(batch, ignore_conflicts=True)
-                        created_count += len(batch)
-                        print(f"Created {created_count} sales records...")
+                        inserted = SalesData.objects.bulk_create(batch, ignore_conflicts=True)
+                        # inserted may omit conflicted rows; count actual inserted
+                        created_count += len(inserted)
+                        print(f"[sample-data] Inserted total {created_count} rows so far...")
                         batch = []
                     except Exception as e:
-                        print(f"Error creating batch: {e}")
+                        print(f"[sample-data] Error creating batch: {e}")
                         batch = []
 
     # Create remaining records
     if batch:
         try:
-            SalesData.objects.bulk_create(batch, ignore_conflicts=True)
-            created_count += len(batch)
+            inserted = SalesData.objects.bulk_create(batch, ignore_conflicts=True)
+            created_count += len(inserted)
         except Exception as e:
-            print(f"Error creating final batch: {e}")
+            print(f"[sample-data] Error creating final batch: {e}")
 
-    print(f"Total sales records created: {created_count}")
+    print(f"[sample-data] Total new sales rows inserted: {created_count}")
     return created_count
 
 
@@ -203,15 +262,15 @@ def main():
     print(f"Generated {len(stores)} stores and {len(products)} products")
 
     # Generate sales data for last year
-    sales_count = generate_sales_data(stores, products, days=365)
+    sales_count = generate_sales_data(stores, products, days=SAMPLE_DATA_DAYS)
 
     # Export sample CSV
-    export_sample_csv('sample_sales_data.csv', num_records=1000)
+    export_sample_csv('sample_sales_data.csv', num_records=SAMPLE_DATA_EXPORT)
 
     print("\nSample data generation completed!")
     print(f"- {len(stores)} stores")
     print(f"- {len(products)} products")
-    print(f"- {sales_count} sales records")
+    print(f"- {sales_count} new sales records inserted")
     print("- sample_sales_data.csv exported for demo uploads")
 
 

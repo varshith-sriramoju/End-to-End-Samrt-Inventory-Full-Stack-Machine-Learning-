@@ -5,8 +5,8 @@ metadata:
   namespace: smartinventory
 data:
   MYSQL_DATABASE: smartinventory2
-  MYSQL_USER: root
-  MYSQL_PASSWORD: root
+  MYSQL_USER: smartinventory
+  MYSQL_PASSWORD: smartinventory@123
   MYSQL_ROOT_PASSWORD: root
   MYSQL_CHARSET: utf8mb4
   MYSQL_COLLATION: utf8mb4_unicode_ci
