@@ -63,10 +63,13 @@ urlpatterns = [
     path('api/auth/', include('apps.authentication.urls')),
     path('api/data/', include('apps.data_management.urls')),
     path('api/forecasting/', include('apps.forecasting.urls')),
-    path('api/dashboard/', include('apps.dashboard.urls')),
 
-    # Frontend
-    path('', include('apps.dashboard.urls')),
+    # Dashboard API / named URL space
+    path('api/dashboard/', include(('apps.dashboard.urls', 'dashboard'), namespace='dashboard')),
+
+    # Frontend (public-facing) reuse of dashboard routes with a distinct namespace
+    # This prevents Django warning: urls.W005 (duplicate namespace).
+    path('', include(('apps.dashboard.urls', 'dashboard_public'), namespace='dashboard_public')),
 ]
 
 if settings.DEBUG:
