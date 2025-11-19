@@ -1,4 +1,5 @@
 # SmartInventory - Retail Forecasting Platform
+https://smartinventoryreact.netlify.app/
 
 End-to-end inventory forecasting & analytics: data ingestion, ML demand prediction, dashboards, and automated model retraining.
 
